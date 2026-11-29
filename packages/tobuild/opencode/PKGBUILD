@@ -1,8 +1,8 @@
 # Maintainer: Carl Smedstad <carsme@archlinux.org>
 
 pkgname=opencode
-pkgver=3.0.39+demolinux
-_pkgver=3.0.39-demolinux
+pkgver=3.0.40+demolinux
+_pkgver=3.0.40-demolinux
 pkgrel=1
 pkgdesc='The open source coding agent'
 arch=('x86_64')
@@ -13,7 +13,7 @@ depends=(
   'gcc-libs'
   'glibc'
   'icu'
-  'opencode-voice>=3.0.39+demolinux-1'
+  'opencode-voice>=3.0.40+demolinux-1'
   'ripgrep'
   'tar'
   'xdotool'
@@ -35,7 +35,7 @@ _opentui_ver=0.1.79
 source=(
   "https://github.com/demostanis/opencode/archive/refs/tags/$_pkgver.tar.gz"
 )
-sha256sums=('64c0b82ca2ce63b2adb1b1779029035627f19f3e09d20e1573d22761dc4fe5ff')
+sha256sums=('4b4506b4e669fc3227172c57f592b1190705b6eff81a8023f9374dd22ef4dabf')
 
 prepare() {
   cd "$srcdir/$pkgname-$_pkgver" || return

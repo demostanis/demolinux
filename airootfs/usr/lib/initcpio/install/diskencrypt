@@ -15,13 +15,8 @@ build() {
     add_udev_rule 10-dm.rules
     add_udev_rule 13-dm-disk.rules
     add_udev_rule 95-dm-notify.rules
-    for binary in cryptsetup btrfs blkid lsblk findmnt mount umount mountpoint swapon blockdev jq sfdisk grub-install grub-script-check sync ls wc basename readlink cmp cp mv sed grep reboot dd flock getconf stat mktemp; do
+    for binary in cryptsetup btrfs blkid lsblk findmnt mount umount mountpoint swapon blockdev jq sfdisk grub-script-check sync ls wc basename readlink cmp cp mv sed grep reboot dd flock getconf stat mktemp; do
         add_binary "$binary"
     done
-    for binary in grub-mkimage grub-bios-setup grub-probe grub-mkrelpath; do
-        add_binary "$binary"
-    done
-    add_full_dir /usr/lib/grub
-    add_full_dir /usr/share/grub
     add_runscript
 }

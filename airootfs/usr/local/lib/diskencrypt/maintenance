@@ -169,11 +169,6 @@ grep -q 'source ($boot_root)/grub/diskencrypt.cfg' "$grub/grub.cfg.new" || die '
 grep -q 'linux .*\$crypt_args' "$grub/grub.cfg.new" || die 'Unsupported GRUB kernel command.'
 grep -qF 'newc:/etc/diskencrypt/boot.key:($system_root)/system/.diskencrypt/boot.key' "$grub/grub.cfg.new" || die 'Missing GRUB key handoff.'
 grub-script-check "$grub/grub.cfg.new"
-for platform in i386-pc x86_64-efi; do
-    grub-install --target="$platform" --boot-directory=/run/diskencrypt/boot \
-        --efi-directory=/run/diskencrypt/boot --no-nvram --removable \
-        --modules='part_gpt fat btrfs cryptodisk luks2 pbkdf2 gcry_rijndael gcry_sha256' "$(parent "$system")"
-done
 mv "$grub/diskencrypt.cfg.new" "$grub/diskencrypt.cfg"
 mv "$grub/grub.cfg.new" "$grub/grub.cfg"
 sfdisk --dump "$(parent "$system")" > /run/diskencrypt/partition-table.after

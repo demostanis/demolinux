@@ -21,18 +21,19 @@ validate_devices
 kernel=/run/archiso/airootfs/boot/vmlinuz-linux
 normal_initrd=/run/archiso/airootfs/boot/initramfs-linux.img
 [[ -f $kernel && -f $normal_initrd ]] || die 'Boot files are not mounted.'
-bootcfg=/run/archiso/bootmnt/grub/grub.cfg
+bootmnt=/run/archiso/bootmnt
+boot_devno=$(lsblk -dnro MAJ:MIN "$boot")
+[[ -n $boot_devno && $(findmnt -nro MAJ:MIN --mountpoint "$bootmnt") == "$boot_devno" ]] || die 'The target boot partition is not mounted at /run/archiso/bootmnt.'
+loader_capability=$bootmnt/grub/diskencrypt-loader-v1
+[[ -f $loader_capability && $(<"$loader_capability") == demolinux-grub-luks2-pbkdf2-v1 && \
+   -s $bootmnt/EFI/BOOT/BOOTX64.EFI ]] || die 'This image lacks the preinstalled crypto-capable BIOS/EFI loaders. Use a newly built image; diskencrypt does not install loaders.'
+bootcfg=$bootmnt/grub/grub.cfg
 grep -q '^search .*--set=system_root' "$bootcfg" || die 'Unsupported GRUB system search.'
 grep -q 'linux \$kernel_dir/vmlinuz-linux \$2' "$bootcfg" || die 'Unsupported GRUB kernel command.'
 grep -q '^set resume_args=' "$bootcfg" || die 'Unsupported GRUB resume configuration.'
 grep -q 'initrd \$microcode \$kernel_dir/initramfs-linux.img' "$bootcfg" || die 'Unsupported GRUB initramfs command.'
 lsinitcpio "$normal_initrd" | grep 'hooks/diskencrypt_unlock$' >/dev/null || die 'Boot this version of demolinux before encrypting (unlock hook missing).'
 lsinitcpio "$normal_initrd" | grep 'etc/diskencrypt-handoff-v1$' >/dev/null || die 'Rebuild the normal initramfs with GRUB key handoff support before encrypting.'
-for platform in i386-pc x86_64-efi; do
-    for module in luks2 cryptodisk pbkdf2 gcry_rijndael gcry_sha256; do
-        [[ -f /usr/lib/grub/$platform/$module.mod ]] || die "Missing GRUB module: $platform/$module"
-    done
-done
 echo "Target: $system on $(parent "$system"); key USB: ${usb:-none (password only)}. Partition boundaries will not change."
 echo 'Maintenance boots from RAM. Power loss requires independently booted rescue Linux.'
 echo 'A verified, separate data backup is REQUIRED.'

@@ -144,14 +144,18 @@ _install_bootloader() {
     btrfs property set /mnt/demolinux/root/system/airootfs ro true
 
     _msg_info "Installing grub..."
-    # Install grub for both BIOS and UEFI boot
+    local boot_mount=/mnt/demolinux/boot
+    local crypto_modules='part_gpt part_msdos fat btrfs cryptodisk luks2 pbkdf2 gcry_rijndael gcry_sha256'
+    local capability=$boot_mount/grub/diskencrypt-loader-v1
+    # Do not advertise a partially completed install when reusing an ESP.
+    rm -f -- "$capability" || return
     grub-install --target=i386-pc /dev/loop0 \
-        --boot-directory=/mnt/demolinux/boot \
-        --removable
+        --boot-directory="$boot_mount" --modules="$crypto_modules" \
+        --removable || return
     grub-install --target=x86_64-efi --no-nvram \
-        --boot-directory=/mnt/demolinux/boot \
-        --efi-directory=/mnt/demolinux/boot \
-        --bootloader-id demolinux --removable
+        --boot-directory="$boot_mount" --modules="$crypto_modules" \
+        --efi-directory="$boot_mount" --removable || return
+    [[ -s $boot_mount/EFI/BOOT/BOOTX64.EFI ]] || _msg_error "Missing GRUB EFI fallback loader." 1
 
     _msg_info "Configuring grub..."
     cp "$profile"/grub/splash.png /mnt/demolinux/boot/grub
@@ -162,7 +166,7 @@ _install_bootloader() {
     [[ -n "$boot_uuid" && -n "$system_uuid" ]] || _msg_error "Missing boot filesystem UUIDs." 1
     sed -e "s/@BOOT_UUID@/$boot_uuid/g" -e "s/@SYSTEM_UUID@/$system_uuid/g" \
         "${profile}/grub/grub.cfg.in" > "$grub_cfg"
-    grub-script-check "$grub_cfg"
+    grub-script-check "$grub_cfg" || return
 
     mkdir -p /mnt/demolinux/boot/boot/grub
     cat > /mnt/demolinux/boot/boot/grub/grub.cfg <<-EOF
@@ -170,6 +174,8 @@ _install_bootloader() {
     set prefix="(\$root)"/grub
     configfile "\$prefix"/grub.cfg
 EOF
+
+    printf '%s\n' 'demolinux-grub-luks2-pbkdf2-v1' > "$capability" || return
 
     _close_hybrid_disk
 

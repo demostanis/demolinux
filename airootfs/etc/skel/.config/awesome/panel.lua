@@ -144,9 +144,8 @@ function show_panel()
         return
     end
     mypanel.visible = true
-    -- this should probably be renamed
-    overview_shown = mypanel.visible
-    awesome.emit_signal("overview::display", mypanel.visible)
+    -- Both overlays suppress desktop input, but only the overview hides sidewindows.
+    overview_shown = true
 
     if mypanel.visible then
         old_client_focus = client.focus
@@ -291,7 +290,6 @@ return function(s)
             mykeygrabber:stop()
         end
         mousegrabber:stop()
-        awesome.emit_signal("overview::display", false)
         stopped = true
     end
 

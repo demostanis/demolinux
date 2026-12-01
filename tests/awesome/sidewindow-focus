@@ -24,6 +24,14 @@ passive_activation
 expectfocus "$owner_title"
 xdotool mousemove --window "$guest" 30 40 click 1
 expectfocus "$guest_title"
+modkeypress p
+expectawesome "for _, c in ipairs(client.get()) do
+	if c.window == $guest then
+		return screen.primary.mypanel.visible and c:isvisible()
+	end
+end"
+xdotool key Escape
+expectfocus "$guest_title"
 passive_activation
 xdotool type 'sidewindow received input'
 xdotool key Return

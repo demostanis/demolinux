@@ -1,6 +1,6 @@
 ---
 name: opencode-sidewindow
-description: Use the OpenCode sidewindow to display images or host any custom X11 window while working.
+description: Use the sidewindow for any visual artifact useful while working, including screenshots, design references, generated images, image-editing stages, charts, diagrams, document previews, and visual diffs.
 ---
 
 # OpenCode Sidewindow

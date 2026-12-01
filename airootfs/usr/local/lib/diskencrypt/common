@@ -33,6 +33,56 @@ swap_resume_args() {
     fi
 }
 
+# Keep the original sfdisk dumps for recovery. Only canonicalize the device
+# column for comparisons: the same PARTUUID may resolve to a new name after kexec.
+partition_table_signature() {
+    local LC_ALL=C line disk= prefix suffix rows=0 gpt=0 guid=0
+    while IFS= read -r line || [[ -n $line ]]; do
+        case $line in
+            'label: gpt') gpt=1 ;;
+            'label-id: '*)
+                [[ ${line#label-id: } =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]] || return 1
+                guid=1 ;;
+            'device: '*)
+                [[ -z $disk && ${line#device: } =~ ^/dev/[[:alnum:]_.-]+$ ]] || return 1
+                disk=${line#device: }; prefix=$disk
+                [[ $disk != *[0-9] ]] || prefix+=p
+                line='device: DISK' ;;
+            /dev/*)
+                [[ -n $disk && $line == "$prefix"* ]] || return 1
+                suffix=${line#"$prefix"}
+                [[ $suffix =~ ^([1-9][0-9]*)[[:blank:]]*(:.*)$ ]] || return 1
+                line="partition ${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+                rows=$((rows + 1)) ;;
+        esac
+        printf '%s\n' "$line" || return 1
+    done < "$1" || return 1
+    [[ -n $disk && $rows -gt 0 && $gpt == 1 && $guid == 1 ]]
+}
+
+same_partition_table() {
+    local before after
+    before=$(partition_table_signature "$1") || return 1
+    after=$(partition_table_signature "$2") || return 1
+    [[ $before == "$after" ]]
+}
+
+# A new preparation changes the boot nonce, not the four device identifiers.
+# Only a still-plain, pre-initialization target may adopt the new request.
+verify_preinit_retry() {
+    local state=$1 fresh=$2 table=$3 prepared_cfg=$4 live_cfg=$5 target=$6 i fs
+    local -a old_req new_req
+    local uuid='^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$'
+    [[ ! -e $state/initializing && ! -L $state/initializing ]] || return 1
+    mapfile -t old_req < "$state/request" && mapfile -t new_req < "$fresh" || return 1
+    [[ ${#old_req[@]} == 5 && ${#new_req[@]} == 5 ]] || return 1
+    [[ ${old_req[4]} =~ $uuid && ${new_req[4]} =~ $uuid ]] || return 1
+    for i in 0 1 2 3; do [[ ${old_req[i]} == "${new_req[i]}" ]] || return 1; done
+    fs=$(blkid -p -s TYPE -o value "$target") && [[ $fs == btrfs ]] || return 1
+    same_partition_table "$state/partition-table" "$table" || return 1
+    [[ -s $state/grub.cfg.before ]] && cmp -s "$state/grub.cfg.before" "$prepared_cfg" && cmp -s "$prepared_cfg" "$live_cfg"
+}
+
 parent() {
     local name
     name=$(lsblk -dnro PKNAME "$1")

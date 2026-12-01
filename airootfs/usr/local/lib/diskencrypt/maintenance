@@ -49,11 +49,18 @@ if [[ -n $usb ]]; then
     umount /run/diskencrypt/usb
 fi
 sfdisk --dump "$(parent "$system")" > /run/diskencrypt/partition-table
-cmp /etc/diskencrypt-partitions /run/diskencrypt/partition-table || die 'Partition table changed since preparation.'
+same_partition_table /etc/diskencrypt-partitions /run/diskencrypt/partition-table || die 'Partition table changed since preparation or could not be verified.'
 mount "$boot" /run/diskencrypt/boot
 state=/run/diskencrypt/boot/grub/diskencrypt-state
-if [[ -f $state/request ]]; then
-    cmp /etc/diskencrypt-request "$state/request" || die 'A different conversion has already recorded recovery metadata.'
+if [[ -d $state ]]; then
+    [[ -s $state/request && -s $state/partition-table && -s $state/grub.cfg.before ]] || die 'Incomplete recovery metadata; refusing to continue.'
+    if ! cmp -s /etc/diskencrypt-request "$state/request"; then
+        verify_preinit_retry "$state" /etc/diskencrypt-request /run/diskencrypt/partition-table \
+            /etc/diskencrypt-grub.cfg /run/diskencrypt/boot/grub/grub.cfg "$system" || die 'Saved request differs and a pre-initialization retry could not be verified.'
+        # Bind this attempt before initialization so retries in this RAM session still work.
+        cp /etc/diskencrypt-request "$state/request.new"
+        mv "$state/request.new" "$state/request"
+    fi
 else
     ! cryptsetup isLuks "$system" || die 'Refusing an unrelated existing LUKS device.'
     mkdir -p "$state"
@@ -170,7 +177,7 @@ done
 mv "$grub/diskencrypt.cfg.new" "$grub/diskencrypt.cfg"
 mv "$grub/grub.cfg.new" "$grub/grub.cfg"
 sfdisk --dump "$(parent "$system")" > /run/diskencrypt/partition-table.after
-cmp "$state/partition-table" /run/diskencrypt/partition-table.after || die 'Partition table changed unexpectedly.'
+same_partition_table "$state/partition-table" /run/diskencrypt/partition-table.after || die 'Final partition table changed or could not be verified.'
 sync
 echo 'Encryption complete. Any optional key USB permits disk unlock; keep it safe. Rebooting through GRUB.'
 umount /run/diskencrypt/boot

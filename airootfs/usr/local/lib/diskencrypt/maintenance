@@ -6,6 +6,20 @@ exec 9>/run/diskencrypt-maintenance.lock
 flock -n 9 || die 'Another maintenance worker is running.'
 grep -qw diskencrypt_maintenance=1 /proc/cmdline || die 'Only run in the maintenance initramfs.'
 [[ $(findmnt -nro FSTYPE /) == rootfs || $(findmnt -nro FSTYPE /) == tmpfs ]] || die 'Root is not RAM-backed.'
+password_file=/run/diskencrypt/password
+boot_key=/run/diskencrypt/boot.key
+cleanup_maintenance() {
+    local status=$1 cleanup_failed=0
+    # Leave mounts and mappings as they are for recovery.
+    rm -f -- "$password_file" "$boot_key" || cleanup_failed=1
+    sync || cleanup_failed=1
+    if (( cleanup_failed )); then
+        printf '%s\n' 'WARNING: Temporary secret removal or sync failed.' >&2
+        if (( status == 0 )); then status=1; fi
+    fi
+    exit "$status"
+}
+trap 'cleanup_maintenance "$?"' EXIT
 mapfile -t request < /etc/diskencrypt-request
 [[ ${#request[@]} == 5 ]] || die 'Invalid request.'
 for id in "${request[@]}"; do [[ $id =~ ^[a-fA-F0-9-]+$ ]] || die 'Invalid request identifier.'; done
@@ -24,9 +38,6 @@ validate_devices
 assert_target_disk_unused
 [[ -z $usb || $(blkid -s UUID -o value "$usb") == "$usb_uuid" ]] || die 'USB UUID changed.'
 mkdir -p /run/diskencrypt/{usb,boot,system}
-password_file=/run/diskencrypt/password
-boot_key=/run/diskencrypt/boot.key
-trap 'rm -f "$password_file" "$boot_key"; sync; for p in system boot usb; do mountpoint -q /run/diskencrypt/$p && umount /run/diskencrypt/$p; done; cryptsetup close demolinux-maintenance 2>/dev/null || :' EXIT
 key=/run/diskencrypt/usb/demolinux-diskencrypt/system.key
 if [[ -n $usb ]]; then
     mount -o nosuid,nodev,noexec "$usb" /run/diskencrypt/usb

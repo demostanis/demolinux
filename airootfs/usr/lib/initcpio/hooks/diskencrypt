@@ -1,10 +1,15 @@
 #!/usr/bin/ash
 run_hook() {
+    local status=0
     [ "$(getarg diskencrypt_maintenance)" = 1 ] || return
     udevadm settle
-    /usr/local/lib/diskencrypt/maintenance
+    /usr/local/lib/diskencrypt/maintenance || status=$?
     echo 'Maintenance stopped. Do not boot the system until encryption and GRUB setup are complete.'
-    echo 'Retry in this RAM session: bash /usr/local/lib/diskencrypt/maintenance'
+    echo "Maintenance worker exited with status $status. Mounts and mappings may still be active."
+    echo 'Check mounts under /run/diskencrypt with findmnt and lsblk.'
+    echo 'Check the mapping with: cryptsetup status demolinux-maintenance'
+    echo 'Do not retry while the system, boot, or key USB filesystem is mounted or the maintenance mapping is open.'
+    echo 'Diagnose the failure before unmounting filesystems or closing the mapping manually. Do not force cleanup.'
     echo 'After power loss, boot independent rescue Linux.'
-    while :; do launch_interactive_shell; done
+    while :; do launch_interactive_shell || :; done
 }

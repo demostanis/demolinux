@@ -124,6 +124,7 @@ qemu-desktop
 kdeconnect
 ripgrep
 ripgrep-all
+tokei
 strace
 websocat
 xsel

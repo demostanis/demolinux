@@ -58,7 +58,7 @@ cat /proc/sys/kernel/random/boot_id >> "$work/request"
 export DISKENCRYPT_REQUEST="$work/request"
 export DISKENCRYPT_GRUB_CONFIG="$work/grub.cfg.before"
 export DISKENCRYPT_PARTITIONS="$work/partition-table"
-printf '%s\n' 'HOOKS=(base udev modconf block filesystems keyboard diskencrypt)' 'COMPRESSION=zstd' > "$work/mkinitcpio.conf"
+printf '%s\n' 'HOOKS=(base udev modconf kms block filesystems keyboard diskencrypt)' 'COMPRESSION=zstd' > "$work/mkinitcpio.conf"
 mkinitcpio -k "$(uname -r)" -c "$work/mkinitcpio.conf" -g "$work/maintenance.img"
 kexec -l "$kernel" --initrd="$work/maintenance.img" --command-line='diskencrypt_maintenance=1 noresume console=tty0'
 # Let systemd stop services, disable swap and unmount cleanly before kexec.

@@ -144,6 +144,7 @@ xcolor
 # Development
 lua-language-server
 clang
+aur swift-bin
 github-cli
 gopls
 go-tools # goimports
